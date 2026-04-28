@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bubble Gap-Fill Game - Multi Question Editor</title>
+  <style>
+    :root {
+      --team1: #ff6b6b;
+      --team2: #4d96ff;
+      --success: #35d07f;
+      --danger: #ff4f63;
+      --shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif;
+      background: #08111a;
+      color: #fff;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255,255,255,0.12), transparent 16%),
+        radial-gradient(circle at 80% 12%, rgba(255,255,255,0.08), transparent 15%),
+        linear-gradient(180deg, #90d8ff 0%, #5dbff0 28%, #89ddc6 100%);
+    }
+
+    #video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      z-index: 0;
+      background: #09131d;
+    }
+
+    .scene-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(8,17,28,0.16), rgba(8,17,28,0.04) 34%, rgba(8,17,28,0.14)),
+        radial-gradient(circle at 50% 0%, rgba(255,255,255,0.14), transparent 42%);
+    }
+
+    .cloud {
+      position: absolute;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.16);
+      z-index: 1;
+      pointer-events: none;
+      animation: driftCloud linear infinite;
+    }
+
+    @keyframes driftCloud {
+      from { transform: translateX(-12vw); }
+      to { transform: translateX(112vw); }
+    }
+
+    #overlayCanvas,
+    #fxCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    #topUI {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94vw, 1160px);
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    #turnBadge {
+      min-width: 190px;
+      padding: 10px 18px;
+      text-align: center;
+      border-radius: 999px;
+      font-size: clamp(16px, 1.7vw, 24px);
+      font-weight: 900;
+      border: 3px solid rgba(255,255,255,0.35);
+      box-shadow: var(--shadow);
+      text-shadow: 0 2px 6px rgba(0,0,0,0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    #board {
+      width: 100%;
+      min-height: 96px;
+      padding: 18px 24px;
+      border-radius: 28px;
+      background:
+        radial-gradient(circle at 25% 20%, rgba(255,255,255,0.08), transparent 16%),
+        linear-gradient(180deg, rgba(34,69,88,0.97), rgba(18,39,50,0.96));
+      border: 5px solid rgba(230, 210, 155, 0.96);
+      box-shadow:
+        0 10px 0 rgba(99, 66, 25, 0.85),
+        0 20px 34px rgba(0,0,0,0.32);
+      position: relative;
+    }
+
+    #board::before,
+    #board::after {
+      content: "";
+      position: absolute;
+      top: 18px;
+      bottom: 18px;
+      width: 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #8f6032, #5f3d1e);
+    }
+
+    #board::before { left: -18px; }
+    #board::after { right: -18px; }
+
+    #questionText {
+      text-align: center;
+      font-size: clamp(22px, 2.2vw, 38px);
+      line-height: 1.25;
+      font-weight: 900;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.35);
+    }
+
+    .blank {
+      display: inline-block;
+      min-width: 120px;
+      padding: 2px 10px 4px;
+      margin: 0 4px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.14);
+      border: 2px dashed rgba(255,255,255,0.5);
+    }
+
+    #bubbleLayer {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 18px;
+      color: #fff;
+      font-weight: 900;
+      line-height: 1.15;
+      font-size: clamp(16px, 1.25vw, 24px);
+      text-shadow: 0 2px 7px rgba(0,0,0,0.25);
+      background:
+        radial-gradient(circle at 30% 25%, rgba(255,255,255,0.72), rgba(255,255,255,0.16) 18%, rgba(255,255,255,0.05) 24%, transparent 25%),
+        radial-gradient(circle at 68% 68%, rgba(255,255,255,0.1), transparent 46%),
+        radial-gradient(circle at 50% 45%, rgba(173, 233, 255, 0.28), rgba(140, 196, 255, 0.18) 55%, rgba(255,255,255,0.08) 72%, rgba(255,255,255,0.18) 100%);
+      border: 3px solid rgba(255,255,255,0.58);
+      box-shadow:
+        inset 0 0 24px rgba(255,255,255,0.24),
+        inset 0 -18px 28px rgba(80,130,255,0.12),
+        0 14px 30px rgba(20,50,90,0.20);
+      transform: translate(-50%, -50%);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      overflow: hidden;
+      will-change: transform, opacity, left, top;
+    }
+
+    .bubble::before {
+      content: "";
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      width: 48px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.45);
+      transform: rotate(-18deg);
+    }
+
+    .bubble::after {
+      content: "";
+      position: absolute;
+      bottom: 26px;
+      right: 28px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.35);
+    }
+
+    .bubble.correct-hit {
+      animation: correctPulse 0.35s ease;
+    }
+
+    .bubble.wrong-hit {
+      animation: wrongShake 0.4s ease;
+    }
+
+    @keyframes correctPulse {
+      0% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.13); }
+      100% { transform: translate(-50%, -50%) scale(1); }
+    }
+
+    @keyframes wrongShake {
+      0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+      20% { transform: translate(-50%, -50%) translateX(-8px); }
+      40% { transform: translate(-50%, -50%) translateX(8px); }
+      60% { transform: translate(-50%, -50%) translateX(-6px); }
+      80% { transform: translate(-50%, -50%) translateX(6px); }
+    }
+
+    .score-box {
+      position: absolute;
+      bottom: 18px;
+      min-width: 180px;
+      padding: 16px 18px 18px;
+      border-radius: 28px;
+      z-index: 8;
+      box-shadow: var(--shadow);
+      border: 4px solid rgba(255,255,255,0.42);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .score-box.left { left: 18px; }
+    .score-box.right { right: 18px; }
+
+    .score-box.team1 {
+      background: linear-gradient(180deg, rgba(255,120,120,0.84), rgba(220,72,90,0.9));
+    }
+
+    .score-box.team2 {
+      background: linear-gradient(180deg, rgba(98,173,255,0.84), rgba(46,119,255,0.9));
+    }
+
+    .score-label {
+      font-size: clamp(18px, 1.5vw, 24px);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .score-value {
+      margin-top: 6px;
+      font-size: clamp(40px, 4vw, 70px);
+      line-height: 1;
+      font-weight: 1000;
+    }
+
+    #feedback {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9;
+      font-size: clamp(34px, 4.2vw, 84px);
+      font-weight: 1000;
+      opacity: 0;
+      pointer-events: none;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.42);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+
+    #feedback.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.02);
+    }
+
+    #feedback.success { color: #d7ffe8; }
+    #feedback.error { color: #ffe3e7; }
+
+    #flash {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      background: transparent;
+    }
+
+    #flash.success {
+      background: radial-gradient(circle at center, rgba(59,211,125,0.22), rgba(59,211,125,0.05) 45%, transparent 70%);
+    }
+
+    #flash.error {
+      background: radial-gradient(circle at center, rgba(255,79,99,0.22), rgba(255,79,99,0.05) 45%, transparent 70%);
+    }
+
+    #statusBar {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 8;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(8, 18, 28, 0.58);
+      border: 2px solid rgba(255,255,255,0.15);
+      backdrop-filter: blur(8px);
+      font-size: clamp(14px, 1vw, 18px);
+      color: rgba(255,255,255,0.9);
+      pointer-events: none;
+    }
+
+    #fingerLabel {
+      position: absolute;
+      z-index: 10;
+      transform: translate(-50%, -130%);
+      pointer-events: none;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      border: 2px solid rgba(255,255,255,0.38);
+      backdrop-filter: blur(6px);
+      font-size: 14px;
+      font-weight: 900;
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.22);
+    }
+
+    #startScreen,
+    #errorScreen {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+      width: min(92vw, 760px);
+      padding: 28px;
+      border-radius: 28px;
+      background: rgba(14, 28, 40, 0.9);
+      border: 3px solid rgba(255,255,255,0.16);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+      text-align: center;
+    }
+
+    #startScreen h1,
+    #errorScreen h1 {
+      margin: 0 0 12px;
+      font-size: clamp(28px, 3vw, 48px);
+      line-height: 1.1;
+    }
+
+    #startScreen p,
+    #errorScreen p {
+      margin: 8px 0;
+      font-size: clamp(16px, 1.2vw, 22px);
+      line-height: 1.45;
+    }
+
+    .btn {
+      border: none;
+      padding: 14px 22px;
+      border-radius: 999px;
+      font-size: clamp(15px, 1.2vw, 20px);
+      font-weight: 900;
+      color: #153141;
+      background: linear-gradient(180deg, #ffef8d, #ffd45a);
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.22);
+    }
+
+    .btn.secondary {
+      background: linear-gradient(180deg, #f1f7ff, #dbe8ff);
+      color: #17324f;
+    }
+
+    .tiny-btn {
+      border: none;
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #16314d;
+      background: linear-gradient(180deg, #f1f7ff, #dbe8ff);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #teacherPanel {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 30;
+      width: min(520px, calc(100vw - 32px));
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+      border-radius: 24px;
+      background: rgba(13, 28, 40, 0.92);
+      border: 2px solid rgba(255,255,255,0.14);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    #teacherHeader {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      background: rgba(13, 28, 40, 0.96);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    #teacherHeader h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    #teacherBody {
+      padding: 14px 16px 18px;
+    }
+
+    .teacher-note,
+    .mini-note {
+      margin: 0 0 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: rgba(255,255,255,0.85);
+    }
+
+    .teacher-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    #questionList {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .question-card {
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .question-card.active {
+      border-color: rgba(255, 212, 90, 0.7);
+      background: rgba(255, 212, 90, 0.09);
+    }
+
+    .question-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .question-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: rgba(255,255,255,0.96);
+    }
+
+    .small-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .small-btn {
+      border: none;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #17324f;
+      background: linear-gradient(180deg, #f1f7ff, #dbe8ff);
+    }
+
+    .small-btn.delete {
+      background: linear-gradient(180deg, #ffd0d6, #ffb1bd);
+      color: #5f1121;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: rgba(255,255,255,0.95);
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 2px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .field textarea {
+      min-height: 72px;
+      resize: vertical;
+    }
+
+    .field input::placeholder,
+    .field textarea::placeholder {
+      color: rgba(255,255,255,0.45);
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .option-row {
+      padding: 8px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .option-row.correct {
+      border-color: rgba(53,208,127,0.5);
+      background: rgba(53,208,127,0.08);
+    }
+
+    .collapsed #teacherBody {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      .score-box {
+        min-width: 140px;
+        border-radius: 22px;
+      }
+
+      #teacherPanel {
+        width: calc(100vw - 20px);
+        left: 10px;
+        top: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlayCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
+    <div class="scene-overlay"></div>
+
+    <div class="cloud" style="top:8%;width:170px;height:52px;animation-duration:32s;"></div>
+    <div class="cloud" style="top:19%;width:250px;height:64px;animation-duration:40s;animation-delay:-8s;"></div>
+    <div class="cloud" style="top:26%;width:140px;height:44px;animation-duration:29s;animation-delay:-14s;"></div>
+
+    <div id="teacherPanel">
+      <div id="teacherHeader">
+        <h2>Teacher Editor</h2>
+        <button class="tiny-btn" id="toggleTeacherBtn">Hide</button>
+      </div>
+      <div id="teacherBody">
+        <p class="teacher-note">
+          Here you can create <strong>10 or more questions</strong>. Each question needs:
+          one sentence with <strong>___</strong>, one correct answer, and six wrong answers.
+        </p>
+
+        <div class="teacher-actions">
+          <button class="btn" id="applyAllBtn">Apply All Questions</button>
+          <button class="btn secondary" id="addQuestionBtn">Add Question</button>
+          <button class="btn secondary" id="resetScoresBtn">Reset Scores</button>
+          <button class="btn secondary" id="restartCurrentBtn">Restart Current</button>
+        </div>
+
+        <p class="mini-note">
+          The game goes through the question list one by one. After a correct answer, it switches to the next question automatically.
+        </p>
+
+        <div id="questionList"></div>
+      </div>
+    </div>
+
+    <div id="topUI">
+      <div id="turnBadge">Team 1 Turn</div>
+      <div id="board">
+        <div id="questionText">Loading questions...</div>
+      </div>
+    </div>
+
+    <div id="bubbleLayer"></div>
+
+    <div class="score-box left team1">
+      <div class="score-label">Team 1</div>
+      <div class="score-value" id="score1">0</div>
+    </div>
+
+    <div class="score-box right team2">
+      <div class="score-label">Team 2</div>
+      <div class="score-value" id="score2">0</div>
+    </div>
+
+    <div id="feedback"></div>
+    <div id="flash"></div>
+    <div id="fingerLabel">Finger detected</div>
+    <div id="statusBar">Click Start Game to begin.</div>
+
+    <div id="startScreen">
+      <h1>Bubble Gap-Fill Game</h1>
+      <p>Now the teacher can create many questions, not just one.</p>
+      <p>Fill in the editor, click Apply All Questions, then start the game.</p>
+      <p>Allow camera access and use Chrome for best results.</p>
+      <button class="btn" id="startBtn">Start Game</button>
+    </div>
+
+    <div id="errorScreen" class="hidden">
+      <h1>Camera or Hand Tracking Error</h1>
+      <p id="errorText">Something went wrong.</p>
+      <button class="btn" onclick="location.reload()">Try Again</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
+  <script>
+    const SETTINGS = {
+      wrongAnswerPenalty: 0,
+      moveToNextOnWrong: false,
+      questionDelayAfterCorrect: 1200,
+      questionDelayAfterWrong: 700,
+      fingerTouchRadiusBoost: 18,
+      bubbleSizeMin: 118,
+      bubbleSizeMax: 158
+    };
+
+    const DEFAULT_QUESTIONS = [
+      {
+        sentence: "She ___ to school every day.",
+        correctAnswer: "goes",
+        wrongAnswers: ["go", "going", "gone", "is go", "are going", "goesing"]
+      },
+      {
+        sentence: "They ___ football on Sundays.",
+        correctAnswer: "play",
+        wrongAnswers: ["plays", "playing", "played", "is play", "are plays", "playsing"]
+      },
+      {
+        sentence: "My brother ___ milk every morning.",
+        correctAnswer: "drinks",
+        wrongAnswers: ["drink", "drinking", "drank", "is drink", "are drinking", "drinkses"]
+      },
+      {
+        sentence: "We ___ dinner at 7 o'clock.",
+        correctAnswer: "have",
+        wrongAnswers: ["has", "having", "haves", "is have", "are has", "hads"]
+      },
+      {
+        sentence: "The cat is ___ the chair.",
+        correctAnswer: "under",
+        wrongAnswers: ["eat", "run", "yellow", "teacher", "slowly", "banana"]
+      },
+      {
+        sentence: "He ___ his teeth in the morning.",
+        correctAnswer: "brushes",
+        wrongAnswers: ["brush", "brushing", "brushe", "is brush", "are brushing", "brushs"]
+      },
+      {
+        sentence: "I ___ orange juice for breakfast.",
+        correctAnswer: "drink",
+        wrongAnswers: ["drinks", "drinking", "drank", "is drink", "drinked", "drinkses"]
+      },
+      {
+        sentence: "The dogs ___ in the garden.",
+        correctAnswer: "run",
+        wrongAnswers: ["runs", "running", "runned", "is run", "are runs", "runes"]
+      },
+      {
+        sentence: "Anna ___ a blue dress today.",
+        correctAnswer: "has",
+        wrongAnswers: ["have", "having", "haves", "is have", "are has", "hading"]
+      },
+      {
+        sentence: "We ___ English at school.",
+        correctAnswer: "study",
+        wrongAnswers: ["studies", "studying", "studieds", "is study", "are studies", "studyes"]
+      }
+    ];
+
+    const video = document.getElementById("video");
+    const overlayCanvas = document.getElementById("overlayCanvas");
+    const fxCanvas = document.getElementById("fxCanvas");
+    const overlayCtx = overlayCanvas.getContext("2d");
+    const fxCtx = fxCanvas.getContext("2d");
+    const bubbleLayer = document.getElementById("bubbleLayer");
+    const questionText = document.getElementById("questionText");
+    const score1El = document.getElementById("score1");
+    const score2El = document.getElementById("score2");
+    const turnBadge = document.getElementById("turnBadge");
+    const feedback = document.getElementById("feedback");
+    const flash = document.getElementById("flash");
+    const statusBar = document.getElementById("statusBar");
+    const fingerLabel = document.getElementById("fingerLabel");
+    const startScreen = document.getElementById("startScreen");
+    const errorScreen = document.getElementById("errorScreen");
+    const errorText = document.getElementById("errorText");
+
+    const questionList = document.getElementById("questionList");
+    const applyAllBtn = document.getElementById("applyAllBtn");
+    const addQuestionBtn = document.getElementById("addQuestionBtn");
+    const resetScoresBtn = document.getElementById("resetScoresBtn");
+    const restartCurrentBtn = document.getElementById("restartCurrentBtn");
+    const toggleTeacherBtn = document.getElementById("toggleTeacherBtn");
+    const teacherPanel = document.getElementById("teacherPanel");
+    const startBtn = document.getElementById("startBtn");
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let gameStarted = false;
+    let handReady = false;
+    let currentTeam = 1;
+    let scores = { 1: 0, 2: 0 };
+    let bubbles = [];
+    let particles = [];
+    let processingHit = false;
+    let fingerPos = null;
+    let lastFingerSeenAt = 0;
+    let handGlowPulse = 0;
+    let animationFrameId = null;
+    let hands = null;
+    let camera = null;
+
+    let questionData = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+    let currentQuestionIndex = 0;
+    let currentQuestion = questionData[0];
+
+    function beep({ frequency = 440, type = "sine", duration = 0.12, gain = 0.05, endFrequency = null } = {}) {
+      const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(frequency, now);
+      if (endFrequency !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFrequency), now + duration);
+      }
+      amp.gain.setValueAtTime(0.0001, now);
+      amp.gain.exponentialRampToValueAtTime(gain, now + 0.01);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(amp).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playPop() {
+      beep({ frequency: 720, type: "triangle", duration: 0.08, gain: 0.045, endFrequency: 420 });
+    }
+
+    function playCorrect() {
+      beep({ frequency: 560, type: "triangle", duration: 0.08, gain: 0.05, endFrequency: 820 });
+      setTimeout(() => beep({ frequency: 820, type: "triangle", duration: 0.12, gain: 0.05, endFrequency: 1100 }), 70);
+    }
+
+    function playWrong() {
+      beep({ frequency: 260, type: "sawtooth", duration: 0.11, gain: 0.038, endFrequency: 180 });
+      setTimeout(() => beep({ frequency: 180, type: "square", duration: 0.09, gain: 0.03, endFrequency: 150 }), 55);
+    }
+
+    function resizeAll() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      overlayCanvas.width = width;
+      overlayCanvas.height = height;
+      fxCanvas.width = width;
+      fxCanvas.height = height;
+    }
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function updateStatus(text) {
+      statusBar.textContent = text;
+    }
+
+    function showError(message) {
+      errorText.textContent = message;
+      errorScreen.classList.remove("hidden");
+      startScreen.classList.add("hidden");
+      updateStatus("Error");
+    }
+
+    function updateScoreUI() {
+      score1El.textContent = scores[1];
+      score2El.textContent = scores[2];
+      turnBadge.textContent = currentTeam === 1 ? "Team 1 Turn" : "Team 2 Turn";
+      turnBadge.style.background = currentTeam === 1
+        ? "linear-gradient(180deg, rgba(255,120,120,0.92), rgba(220,72,90,0.92))"
+        : "linear-gradient(180deg, rgba(98,173,255,0.92), rgba(46,119,255,0.92))";
+    }
+
+    function nextTeam() {
+      currentTeam = currentTeam === 1 ? 2 : 1;
+      updateScoreUI();
+    }
+
+    function renderSentence(sentence) {
+      const safeSentence = sentence.trim() || "Type a sentence with ___";
+      if (safeSentence.includes("___")) {
+        questionText.innerHTML = safeSentence.replace("___", '<span class="blank">___</span>');
+      } else {
+        questionText.innerHTML = safeSentence + ' <span class="blank">___</span>';
+      }
+    }
+
+    function buildQuestionEditor() {
+      questionList.innerHTML = "";
+
+      questionData.forEach((question, index) => {
+        const card = document.createElement("div");
+        card.className = "question-card" + (index === currentQuestionIndex ? " active" : "");
+
+        const titleText = question.sentence?.trim()
+          ? `${index + 1}. ${question.sentence.slice(0, 55)}${question.sentence.length > 55 ? "..." : ""}`
+          : `${index + 1}. Empty question`;
+
+        card.innerHTML = `
+          <div class="question-top">
+            <div class="question-title">${titleText}</div>
+            <div class="small-actions">
+              <button class="small-btn select-btn" data-index="${index}">Use</button>
+              <button class="small-btn duplicate-btn" data-index="${index}">Duplicate</button>
+              <button class="small-btn delete delete-btn" data-index="${index}">Delete</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Sentence with ___</label>
+            <textarea class="sentence-input" data-index="${index}" placeholder="Example: She ___ to school every day.">${question.sentence || ""}</textarea>
+          </div>
+
+          <div class="field">
+            <label>Correct answer</label>
+            <input class="correct-input" data-index="${index}" type="text" value="${escapeHtmlAttr(question.correctAnswer || "")}" />
+          </div>
+
+          <div class="options-grid">
+            ${[0,1,2,3,4,5].map(i => `
+              <div class="option-row">
+                <label>Wrong answer ${i + 1}</label>
+                <input class="wrong-input" data-index="${index}" data-wrong-index="${i}" type="text" value="${escapeHtmlAttr((question.wrongAnswers && question.wrongAnswers[i]) || "")}" />
+              </div>
+            `).join("")}
+          </div>
+        `;
+
+        questionList.appendChild(card);
+      });
+
+      bindQuestionEditorEvents();
+    }
+
+    function escapeHtmlAttr(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+
+    function bindQuestionEditorEvents() {
+      questionList.querySelectorAll(".sentence-input").forEach(input => {
+        input.addEventListener("input", e => {
+          const idx = Number(e.target.dataset.index);
+          questionData[idx].sentence = e.target.value;
+          updateCardTitle(idx);
+        });
+      });
+
+      questionList.querySelectorAll(".correct-input").forEach(input => {
+        input.addEventListener("input", e => {
+          const idx = Number(e.target.dataset.index);
+          questionData[idx].correctAnswer = e.target.value;
+        });
+      });
+
+      questionList.querySelectorAll(".wrong-input").forEach(input => {
+        input.addEventListener("input", e => {
+          const idx = Number(e.target.dataset.index);
+          const wrongIdx = Number(e.target.dataset.wrongIndex);
+          if (!Array.isArray(questionData[idx].wrongAnswers)) questionData[idx].wrongAnswers = ["","","","","",""];
+          questionData[idx].wrongAnswers[wrongIdx] = e.target.value;
+        });
+      });
+
+      questionList.querySelectorAll(".select-btn").forEach(btn => {
+        btn.addEventListener("click", e => {
+          currentQuestionIndex = Number(e.target.dataset.index);
+          currentQuestion = questionData[currentQuestionIndex];
+          renderSentence(currentQuestion.sentence);
+          buildBubblesFromCurrentQuestion();
+          buildQuestionEditor();
+          updateStatus(`Selected question ${currentQuestionIndex + 1}.`);
+        });
+      });
+
+      questionList.querySelectorAll(".duplicate-btn").forEach(btn => {
+        btn.addEventListener("click", e => {
+          const idx = Number(e.target.dataset.index);
+          const copy = JSON.parse(JSON.stringify(questionData[idx]));
+          questionData.splice(idx + 1, 0, copy);
+          buildQuestionEditor();
+        });
+      });
+
+      questionList.querySelectorAll(".delete-btn").forEach(btn => {
+        btn.addEventListener("click", e => {
+          if (questionData.length <= 1) {
+            alert("At least one question must remain.");
+            return;
+          }
+          const idx = Number(e.target.dataset.index);
+          questionData.splice(idx, 1);
+          if (currentQuestionIndex >= questionData.length) currentQuestionIndex = questionData.length - 1;
+          currentQuestion = questionData[currentQuestionIndex];
+          buildQuestionEditor();
+        });
+      });
+    }
+
+    function updateCardTitle(index) {
+      const cards = [...questionList.querySelectorAll(".question-card")];
+      const card = cards[index];
+      if (!card) return;
+      const title = card.querySelector(".question-title");
+      const q = questionData[index];
+      const titleText = q.sentence?.trim()
+        ? `${index + 1}. ${q.sentence.slice(0, 55)}${q.sentence.length > 55 ? "..." : ""}`
+        : `${index + 1}. Empty question`;
+      title.textContent = titleText;
+    }
+
+    function addEmptyQuestion() {
+      questionData.push({
+        sentence: "",
+        correctAnswer: "",
+        wrongAnswers: ["", "", "", "", "", ""]
+      });
+      buildQuestionEditor();
+    }
+
+    function validateQuestions() {
+      if (questionData.length < 10) {
+        alert("Please create at least 10 questions.");
+        return false;
+      }
+
+      for (let i = 0; i < questionData.length; i++) {
+        const q = questionData[i];
+        const sentence = (q.sentence || "").trim();
+        const correct = (q.correctAnswer || "").trim();
+        const wrongs = Array.isArray(q.wrongAnswers) ? q.wrongAnswers.map(x => (x || "").trim()) : [];
+
+        if (!sentence) {
+          alert(`Question ${i + 1}: sentence is empty.`);
+          return false;
+        }
+
+        if (!correct) {
+          alert(`Question ${i + 1}: correct answer is empty.`);
+          return false;
+        }
+
+        if (wrongs.length !== 6 || wrongs.some(x => !x)) {
+          alert(`Question ${i + 1}: please fill in all 6 wrong answers.`);
+          return false;
+        }
+
+        const all = [correct, ...wrongs].map(v => v.toLowerCase());
+        if (new Set(all).size !== all.length) {
+          alert(`Question ${i + 1}: all answers must be different.`);
+          return false;
+        }
+      }
+
+      return true;
+    }
+
+    function applyAllQuestions() {
+      if (!validateQuestions()) return;
+      currentQuestionIndex = 0;
+      currentQuestion = questionData[currentQuestionIndex];
+      renderSentence(currentQuestion.sentence);
+      buildBubblesFromCurrentQuestion();
+      buildQuestionEditor();
+      processingHit = false;
+      updateStatus(`${questionData.length} questions applied.`);
+    }
+
+    function buildBubblesFromCurrentQuestion() {
+      bubbleLayer.innerHTML = "";
+      bubbles = [];
+
+      currentQuestion = questionData[currentQuestionIndex];
+      if (!currentQuestion) return;
+
+      renderSentence(currentQuestion.sentence);
+
+      const options = shuffle([
+        { text: currentQuestion.correctAnswer, correct: true },
+        ...currentQuestion.wrongAnswers.map(text => ({ text, correct: false }))
+      ]);
+
+      const minX = 170;
+      const maxX = width - 170;
+      const minY = Math.max(215, height * 0.32);
+      const maxY = Math.min(height - 130, height * 0.78);
+
+      for (const option of options) {
+        const size = rand(SETTINGS.bubbleSizeMin, SETTINGS.bubbleSizeMax);
+        const el = document.createElement("div");
+        el.className = "bubble";
+        el.textContent = option.text;
+        el.style.width = size + "px";
+        el.style.height = size + "px";
+        bubbleLayer.appendChild(el);
+
+        const bubble = {
+          el,
+          text: option.text,
+          correct: option.correct,
+          x: 0,
+          y: 0,
+          renderX: 0,
+          renderY: 0,
+          size,
+          vx: rand(-0.3, 0.3),
+          vy: rand(-0.16, 0.16),
+          phase: rand(0, Math.PI * 2),
+          phaseSpeed: rand(0.012, 0.02),
+          floatingAmpX: rand(4, 10),
+          floatingAmpY: rand(4, 10),
+          popped: false,
+          cooldownUntil: 0
+        };
+
+        let attempts = 0;
+        do {
+          bubble.x = rand(minX, maxX);
+          bubble.y = rand(minY, maxY);
+          attempts++;
+        } while (
+          attempts < 250 &&
+          bubbles.some(b => Math.hypot(b.x - bubble.x, b.y - bubble.y) < (b.size + bubble.size) * 0.63)
+        );
+
+        bubbles.push(bubble);
+      }
+    }
+
+    function positionBubbles() {
+      const minX = 110;
+      const maxX = width - 110;
+      const minY = Math.max(215, height * 0.32);
+      const maxY = Math.min(height - 130, height * 0.78);
+
+      for (const bubble of bubbles) {
+        if (bubble.popped) continue;
+
+        bubble.phase += bubble.phaseSpeed;
+        bubble.x += bubble.vx;
+        bubble.y += bubble.vy;
+
+        if (bubble.x < minX) bubble.vx = Math.abs(bubble.vx);
+        if (bubble.x > maxX) bubble.vx = -Math.abs(bubble.vx);
+        if (bubble.y < minY) bubble.vy = Math.abs(bubble.vy);
+        if (bubble.y > maxY) bubble.vy = -Math.abs(bubble.vy);
+
+        const dx = Math.sin(bubble.phase) * bubble.floatingAmpX;
+        const dy = Math.cos(bubble.phase * 0.9) * bubble.floatingAmpY;
+
+        bubble.renderX = bubble.x + dx;
+        bubble.renderY = bubble.y + dy;
+
+        bubble.el.style.left = bubble.renderX + "px";
+        bubble.el.style.top = bubble.renderY + "px";
+      }
+    }
+
+    function createPopParticles(x, y, color) {
+      for (let i = 0; i < 22; i++) {
+        particles.push({
+          x,
+          y,
+          vx: rand(-3.8, 3.8),
+          vy: rand(-3.6, 3.6),
+          life: rand(20, 34),
+          maxLife: 34,
+          size: rand(2, 7),
+          color
+        });
+      }
+    }
+
+    function popBubble(bubble, success) {
+      bubble.popped = true;
+      bubble.el.style.opacity = "0";
+      bubble.el.style.transform = "translate(-50%, -50%) scale(0.55)";
+      createPopParticles(bubble.renderX, bubble.renderY, success ? "#9bffd0" : "#ffb1bd");
+      playPop();
+
+      setTimeout(() => {
+        if (bubble.el.parentNode) bubble.el.parentNode.removeChild(bubble.el);
+      }, 180);
+    }
+
+    function setFeedback(message, type) {
+      feedback.textContent = message;
+      feedback.className = "";
+      feedback.id = "feedback";
+      feedback.classList.add("show", type === "success" ? "success" : "error");
+      flash.className = "";
+      flash.id = "flash";
+      flash.classList.add(type === "success" ? "success" : "error");
+      flash.style.opacity = "1";
+
+      setTimeout(() => {
+        feedback.classList.remove("show");
+        flash.style.opacity = "0";
+      }, 520);
+    }
+
+    function goToNextQuestion() {
+      currentQuestionIndex = (currentQuestionIndex + 1) % questionData.length;
+      currentQuestion = questionData[currentQuestionIndex];
+      buildQuestionEditor();
+      buildBubblesFromCurrentQuestion();
+    }
+
+    function restartCurrentQuestion() {
+      currentQuestion = questionData[currentQuestionIndex];
+      buildBubblesFromCurrentQuestion();
+      processingHit = false;
+      updateStatus(`Question ${currentQuestionIndex + 1} restarted.`);
+    }
+
+    function handleCorrectAnswer(bubble) {
+      bubble.el.classList.add("correct-hit");
+      scores[currentTeam] += 1;
+      updateScoreUI();
+      popBubble(bubble, true);
+      playCorrect();
+      setFeedback("Correct!", "success");
+      updateStatus("Great! Moving to next question...");
+
+      setTimeout(() => {
+        nextTeam();
+        goToNextQuestion();
+        processingHit = false;
+      }, SETTINGS.questionDelayAfterCorrect);
+    }
+
+    function handleWrongAnswer(bubble) {
+      bubble.el.classList.add("wrong-hit");
+
+      if (SETTINGS.wrongAnswerPenalty !== 0) {
+        scores[currentTeam] += SETTINGS.wrongAnswerPenalty;
+        updateScoreUI();
+      }
+
+      popBubble(bubble, false);
+      playWrong();
+      setFeedback("Try Again!", "error");
+
+      if (SETTINGS.moveToNextOnWrong) {
+        updateStatus("Wrong. Moving on...");
+        setTimeout(() => {
+          nextTeam();
+          goToNextQuestion();
+          processingHit = false;
+        }, SETTINGS.questionDelayAfterWrong);
+      } else {
+        updateStatus("Wrong answer. Keep searching.");
+        setTimeout(() => {
+          processingHit = false;
+        }, SETTINGS.questionDelayAfterWrong);
+      }
+    }
+
+    function updateAndDrawParticles() {
+      fxCtx.clearRect(0, 0, width, height);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.985;
+        p.vy *= 0.985;
+        p.life -= 1;
+        const alpha = Math.max(0, p.life / p.maxLife);
+
+        fxCtx.globalAlpha = alpha;
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        fxCtx.fill();
+
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      fxCtx.globalAlpha = 1;
+    }
+
+    function drawFingerCursor() {
+      overlayCtx.clearRect(0, 0, width, height);
+
+      if (!fingerPos) {
+        fingerLabel.style.display = "none";
+        return;
+      }
+
+      handGlowPulse += 0.08;
+      const pulse = 14 + Math.sin(handGlowPulse) * 3;
+
+      const gradient = overlayCtx.createRadialGradient(fingerPos.x, fingerPos.y, 2, fingerPos.x, fingerPos.y, 30);
+      gradient.addColorStop(0, "rgba(255,255,255,0.95)");
+      gradient.addColorStop(0.22, "rgba(255,235,130,0.95)");
+      gradient.addColorStop(0.55, "rgba(255,170,60,0.28)");
+      gradient.addColorStop(1, "rgba(255,170,60,0)");
+
+      overlayCtx.fillStyle = gradient;
+      overlayCtx.beginPath();
+      overlayCtx.arc(fingerPos.x, fingerPos.y, 30, 0, Math.PI * 2);
+      overlayCtx.fill();
+
+      overlayCtx.strokeStyle = "rgba(255,255,255,0.9)";
+      overlayCtx.lineWidth = 3;
+      overlayCtx.beginPath();
+      overlayCtx.arc(fingerPos.x, fingerPos.y, pulse, 0, Math.PI * 2);
+      overlayCtx.stroke();
+
+      overlayCtx.fillStyle = "rgba(255,255,255,0.98)";
+      overlayCtx.beginPath();
+      overlayCtx.arc(fingerPos.x, fingerPos.y, 7, 0, Math.PI * 2);
+      overlayCtx.fill();
+
+      overlayCtx.strokeStyle = "rgba(255,244,186,0.95)";
+      overlayCtx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const angle = handGlowPulse + i * (Math.PI / 2);
+        const sx = fingerPos.x + Math.cos(angle) * 24;
+        const sy = fingerPos.y + Math.sin(angle) * 24;
+        overlayCtx.beginPath();
+        overlayCtx.moveTo(sx - 4, sy);
+        overlayCtx.lineTo(sx + 4, sy);
+        overlayCtx.moveTo(sx, sy - 4);
+        overlayCtx.lineTo(sx, sy + 4);
+        overlayCtx.stroke();
+      }
+
+      fingerLabel.style.display = "block";
+      fingerLabel.style.left = fingerPos.x + "px";
+      fingerLabel.style.top = fingerPos.y + "px";
+    }
+
+    function checkCollisions() {
+      if (!gameStarted || !fingerPos || processingHit) return;
+
+      const now = performance.now();
+
+      for (const bubble of bubbles) {
+        if (bubble.popped || now < bubble.cooldownUntil) continue;
+        const radius = bubble.size / 2;
+        const d = Math.hypot(fingerPos.x - bubble.renderX, fingerPos.y - bubble.renderY);
+
+        if (d <= radius + SETTINGS.fingerTouchRadiusBoost) {
+          processingHit = true;
+          if (bubble.correct) {
+            handleCorrectAnswer(bubble);
+          } else {
+            handleWrongAnswer(bubble);
+          }
+          break;
+        }
+      }
+    }
+
+    async function initHands() {
+      try {
+        hands = new Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        hands.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 1,
+          minDetectionConfidence: 0.6,
+          minTrackingConfidence: 0.55
+        });
+
+        hands.onResults(onHandResults);
+
+        camera = new Camera(video, {
+          onFrame: async () => {
+            await hands.send({ image: video });
+          },
+          width: 1280,
+          height: 720
+        });
+
+        await camera.start();
+        handReady = true;
+        updateStatus("Camera ready. Show your index finger.");
+      } catch (err) {
+        console.error(err);
+        showError("Could not start camera or hand tracking. Please allow webcam access and use Chrome.");
+      }
+    }
+
+    function onHandResults(results) {
+      if (!gameStarted) return;
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const landmarks = results.multiHandLandmarks[0];
+        const indexTip = landmarks[8];
+        const x = (1 - indexTip.x) * width;
+        const y = indexTip.y * height;
+
+        fingerPos = { x, y };
+        lastFingerSeenAt = performance.now();
+        updateStatus("Finger detected. Touch a bubble.");
+      } else {
+        if (performance.now() - lastFingerSeenAt > 200) {
+          fingerPos = null;
+          updateStatus("Show your index finger to play.");
+        }
+      }
+    }
+
+    function gameLoop() {
+      positionBubbles();
+      drawFingerCursor();
+      checkCollisions();
+      updateAndDrawParticles();
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    async function startGame() {
+      try {
+        if (beep.ctx) await beep.ctx.resume();
+      } catch (e) {}
+
+      startScreen.classList.add("hidden");
+      gameStarted = true;
+      resizeAll();
+
+      if (!validateQuestions()) {
+        showError("Please complete at least 10 correct questions in the teacher editor first.");
+        return;
+      }
+
+      currentQuestionIndex = 0;
+      currentQuestion = questionData[currentQuestionIndex];
+      updateScoreUI();
+      buildQuestionEditor();
+      buildBubblesFromCurrentQuestion();
+
+      if (!handReady) {
+        await initHands();
+      }
+
+      if (!animationFrameId) gameLoop();
+    }
+
+    applyAllBtn.addEventListener("click", applyAllQuestions);
+    addQuestionBtn.addEventListener("click", addEmptyQuestion);
+
+    resetScoresBtn.addEventListener("click", () => {
+      scores = { 1: 0, 2: 0 };
+      currentTeam = 1;
+      updateScoreUI();
+      updateStatus("Scores reset.");
+    });
+
+    restartCurrentBtn.addEventListener("click", restartCurrentQuestion);
+
+    toggleTeacherBtn.addEventListener("click", () => {
+      teacherPanel.classList.toggle("collapsed");
+      toggleTeacherBtn.textContent = teacherPanel.classList.contains("collapsed") ? "Show" : "Hide";
+    });
+
+    startBtn.addEventListener("click", startGame);
+
+    window.addEventListener("resize", () => {
+      resizeAll();
+      if (gameStarted) buildBubblesFromCurrentQuestion();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) fingerPos = null;
+    });
+
+    resizeAll();
+    updateScoreUI();
+    buildQuestionEditor();
+    renderSentence(questionData[0].sentence);
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showError("Your browser does not support webcam access for this game.");
+    }
+  </script>
+</body>
+</html>
